@@ -4,7 +4,12 @@ import android.Manifest
 import android.animation.ValueAnimator
 import android.content.ContentValues
 import android.content.pm.PackageManager
-import android.graphics.*
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
+import android.graphics.RectF
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
@@ -13,7 +18,15 @@ import android.widget.Button
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.camera.core.*
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraControl
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ExperimentalGetImage
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
@@ -22,7 +35,8 @@ import com.google.mlkit.vision.objects.ObjectDetection
 import com.google.mlkit.vision.objects.defaults.ObjectDetectorOptions
 import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
-import java.util.*
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.math.abs
@@ -180,7 +194,6 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
 
-                // Step 1: Lock onto best composition if none selected yet
                 if (activeTarget == null) {
                     val target = CompositionAnalyzer.analyzeScene(bmp, normalizedBoxes, maxZoom)
                     activeTarget = target
@@ -189,11 +202,9 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
-                // Step 2: Guide user movement toward the target frame & auto-shutter when aligned
                 val target = activeTarget!!
                 val offsetDist = hypot(target.panOffsetX, target.panOffsetY)
 
-                // Simulate live convergence as user pans phone toward the highlighted side
                 val currentSubjectCenter = normalizedBoxes.firstOrNull()?.let {
                     Pair(it.centerX(), it.centerY())
                 } ?: Pair(0.5f, 0.5f)
@@ -235,7 +246,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun animateZoomTo(targetZoom: Float) {
-        val camControl = camera?.cameraControl ?: return
+        val camControl: CameraControl = camera?.cameraControl ?: return
         val currentZoom = camera?.cameraInfo?.zoomState?.value?.zoomRatio ?: 1.0f
         if (abs(currentZoom - targetZoom) < 0.05f) return
 
@@ -281,7 +292,6 @@ class MainActivity : AppCompatActivity() {
 
         when (preset) {
             "KODAK GOLD" -> {
-                // Warm golden highlights + gentle contrast boost
                 cm.set(floatArrayOf(
                     1.12f, 0.04f, 0f, 0f, 10f,
                     0f, 1.05f, 0.02f, 0f, 6f,
@@ -290,7 +300,6 @@ class MainActivity : AppCompatActivity() {
                 ))
             }
             "PORTRA 400" -> {
-                // Soft pastel skin tones + lifted shadows
                 cm.set(floatArrayOf(
                     1.05f, 0.03f, 0.02f, 0f, 12f,
                     0.02f, 1.03f, 0.02f, 0f, 10f,
